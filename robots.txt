@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://downloader-eight-mu.vercel.app/sitemap.xml
+Sitemap: https://videodownloadernoads.vercel.app/sitemap.xml
