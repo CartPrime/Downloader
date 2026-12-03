@@ -13,7 +13,6 @@
       --text-muted: #94a3b8;
       --accent: #6366f1;
       --accent-glow: rgba(99, 102, 241, 0.35);
-      --accent-hover: #4f46e5;
       --border: #2e3a4e;
       --success: #22c55e;
       --error: #ef4444;
@@ -320,11 +319,11 @@
   <main>
     <section class="hero-card">
       <div class="trust-pill">
-        <span>⚡ Ultra Fast Processing</span> &bull; <span>Safe &amp; Direct</span>
+        <span>⚡ Server Proxy Active</span> &bull; <span>Key Protected</span>
       </div>
       <h1>Universal Video Downloader</h1>
       <p class="subtitle">
-        Paste any public video URL below to fetch available media links quickly.
+        Paste any public video URL below to fetch available media links through your backend proxy.
       </p>
 
       <div class="form-row">
@@ -335,7 +334,7 @@
           placeholder="Paste video URL here..."
           required
         />
-        <button id="fetchBtn" class="submit-btn" onclick="fetchViaSaverApi()">
+        <button id="fetchBtn" class="submit-btn" onclick="fetchVideo()">
           Fetch Video
         </button>
       </div>
@@ -357,16 +356,16 @@
 
     <section class="trust-grid" id="how-it-works">
       <div class="trust-box">
-        <h2>Fast Extraction</h2>
-        <p>Sends your target URL directly to SaverAPI and checks response formats cleanly.</p>
+        <h2>Backend Proxy</h2>
+        <p>Routes requests via <code>/api/fetch</code> to avoid browser CORS blocks and protect your API key.</p>
       </div>
       <div class="trust-box">
-        <h2>No Fake Popups</h2>
-        <p>Clean dark interface with clear status updates and direct output links.</p>
+        <h2>Clear Diagnostics</h2>
+        <p>Displays exact server responses if an endpoint path or format differs in SaverAPI docs.</p>
       </div>
       <div class="trust-box" id="privacy">
         <h2>Privacy Note</h2>
-        <p>URLs are sent for processing only; move your API key to a backend before public scale.</p>
+        <p>URLs are forwarded only for media lookup and are not stored in a database.</p>
       </div>
     </section>
   </main>
@@ -376,19 +375,6 @@
   </footer>
 
   <script>
-    const SAVER_API_KEY = "sk_mx7ores3_b74458c697d2174fe653d701cc938058500f994b8788394685155d3ffcc9225f";
-    const SAVER_API_BASE = "https://saverapi.net";
-
-    // If saverapi.net Docs specifies a specific path (e.g. "/v1/media/download"), put it first in this list:
-    const SAVER_API_PATHS = [
-      "/api/v1/download",
-      "/v1/download",
-      "/api/download",
-      "/api/fetch"
-    ];
-
-    const REQUEST_TIMEOUT_MS = 30000;
-
     function setStatus(type, message) {
       const banner = document.getElementById("statusBanner");
       banner.className = "status-banner";
@@ -401,81 +387,7 @@
       banner.textContent = message;
     }
 
-    function findMediaUrl(data, depth = 0) {
-      if (!data || depth > 6) return null;
-
-      if (typeof data === "string") {
-        if (/^https?:\/\/.+/i.test(data) && /\.(mp4|webm|mov|m3u8|mp3|m4a)(\?|$)/i.test(data)) {
-          return data;
-        }
-        return null;
-      }
-
-      if (Array.isArray(data)) {
-        for (const item of data) {
-          const found = findMediaUrl(item, depth + 1);
-          if (found) return found;
-        }
-        return null;
-      }
-
-      if (typeof data === "object") {
-        const priorityKeys = [
-          "downloadUrl",
-          "videoUrl",
-          "mediaUrl",
-          "fileUrl",
-          "streamUrl",
-          "download_url",
-          "video_url",
-          "media_url",
-          "url"
-        ];
-
-        for (const key of priorityKeys) {
-          const val = data[key];
-          if (typeof val === "string" && /^https?:\/\//i.test(val)) {
-            return val;
-          }
-        }
-
-        for (const key of Object.keys(data)) {
-          const found = findMediaUrl(data[key], depth + 1);
-          if (found) return found;
-        }
-      }
-
-      return null;
-    }
-
-    async function tryEndpoint(path, targetUrl, signal) {
-      const url = `${SAVER_API_BASE}${path}`;
-      const headers = {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-        "Authorization": `Bearer ${SAVER_API_KEY}`,
-        "x-api-key": SAVER_API_KEY
-      };
-
-      const res = await fetch(url, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ url: targetUrl }),
-        signal
-      });
-
-      const text = await res.text();
-      let parsed = null;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = { raw: text };
-      }
-
-      return { ok: res.ok, status: res.status, data: parsed, raw: text };
-    }
-
-    async function fetchViaSaverApi() {
+    async function fetchVideo() {
       const inputEl = document.getElementById("videoUrl");
       const btnEl = document.getElementById("fetchBtn");
       const resultCard = document.getElementById("resultCard");
@@ -499,59 +411,29 @@
       }
 
       btnEl.disabled = true;
-      setStatus("status-info", "Fetching media link via SaverAPI...");
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      setStatus("status-info", "Processing request via /api/fetch...");
 
       try {
-        let lastError = "Failed to fetch from SaverAPI.";
-        let foundUrl = null;
-        let foundTitle = "Processed Media Link";
+        const res = await fetch("/api/fetch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: targetUrl })
+        });
 
-        for (const path of SAVER_API_PATHS) {
-          try {
-            const attempt = await tryEndpoint(path, targetUrl, controller.signal);
+        const data = await res.json();
 
-            if (attempt.ok && attempt.data) {
-              const candidate = findMediaUrl(attempt.data);
-              if (candidate) {
-                foundUrl = candidate;
-                if (attempt.data.title) {
-                  foundTitle = attempt.data.title;
-                } else if (attempt.data.data && attempt.data.data.title) {
-                  foundTitle = attempt.data.data.title;
-                }
-                break;
-              } else {
-                lastError = `Endpoint ${path} responded (${attempt.status}), but no media URL field matched. Check SaverAPI Docs response structure.`;
-              }
-            } else if (attempt.status !== 404) {
-              const snippet = (attempt.raw || "").slice(0, 140);
-              lastError = `SaverAPI error (${attempt.status}) on ${path}: ${snippet}`;
-            }
-          } catch (err) {
-            if (err.name === "AbortError") throw err;
-          }
+        if (!res.ok || !data.success || !data.mediaUrl) {
+          throw new Error(data.error || "Failed to fetch media link.");
         }
 
-        if (foundUrl) {
-          setStatus("status-success", "Media link ready!");
-          resultTitle.textContent = foundTitle;
-          resultMeta.textContent = `Media URL: ${foundUrl}`;
-          resultLink.href = foundUrl;
-          resultCard.style.display = "block";
-        } else {
-          setStatus("status-error", lastError);
-        }
+        setStatus("status-success", "Media link ready!");
+        resultTitle.textContent = data.title || "Processed Media Link";
+        resultMeta.textContent = `Media URL (${data.endpoint || "SaverAPI"}): ${data.mediaUrl}`;
+        resultLink.href = data.mediaUrl;
+        resultCard.style.display = "block";
       } catch (err) {
-        if (err.name === "AbortError") {
-          setStatus("status-error", "Request timed out. Please try again.");
-        } else {
-          setStatus("status-error", err.message || "Network or CORS error while contacting SaverAPI.");
-        }
+        setStatus("status-error", err.message || "Request failed.");
       } finally {
-        clearTimeout(timeoutId);
         btnEl.disabled = false;
       }
     }
