@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MediaFetch — Clean & Reliable Video Fetcher</title>
+  <title>MediaFetch — Clean &amp; Reliable Video Fetcher</title>
   <style>
     :root {
       --bg-page: #f8fafc;
@@ -35,7 +35,6 @@
       flex-direction: column;
     }
 
-    /* Header */
     header {
       background: var(--bg-card);
       border-bottom: 1px solid var(--border);
@@ -87,7 +86,6 @@
       color: var(--brand);
     }
 
-    /* Main Content */
     main {
       flex: 1;
       max-width: 780px;
@@ -184,7 +182,6 @@
       color: var(--text-muted);
     }
 
-    /* Status & Result */
     .status-banner {
       margin-top: 18px;
       padding: 12px 14px;
@@ -253,7 +250,6 @@
       background: var(--brand-hover);
     }
 
-    /* Trust Features Grid */
     .trust-grid {
       margin-top: 24px;
       display: grid;
@@ -279,7 +275,6 @@
       color: var(--text-muted);
     }
 
-    /* Info Sections */
     .info-section {
       margin-top: 24px;
       background: var(--bg-card);
@@ -298,7 +293,6 @@
       color: var(--text-muted);
     }
 
-    /* Footer */
     footer {
       border-top: 1px solid var(--border);
       background: var(--bg-card);
@@ -328,7 +322,7 @@
       </a>
       <nav class="nav-links">
         <a href="#how-it-works">How It Works</a>
-        <a href="#privacy">Privacy & Terms</a>
+        <a href="#privacy">Privacy &amp; Terms</a>
       </nav>
     </div>
   </header>
@@ -387,9 +381,8 @@
     <section id="how-it-works" class="info-section">
       <h2>How It Works</h2>
       <p>
-        Enter a valid public media URL and click <strong>Fetch Media</strong>. The page triggers your configured Apify Actor,
-        waits for dataset results, and extracts a usable media or video URL if returned by the Actor.
-        Make sure your <code>APIFY_ACTOR_ID</code> matches the Actor you want to run.
+        Enter a valid public media URL and click <strong>Fetch Media</strong>. The page runs your configured Apify Actor,
+        waits for dataset results with a timeout guard, and extracts a usable media or video URL if returned.
       </p>
     </section>
 
@@ -408,8 +401,20 @@
 
   <script>
     const APIFY_TOKEN = "apify_api_KEh4xEczKOyvxfdTd0LUq9c9jt0riy1YYP4y";
-    // Replace with your exact Apify Actor ID (e.g. "apify~instagram-scraper" or your custom actor ID)
+
+    // 1. Put your exact Apify Actor ID here (e.g., "username~your-video-actor")
     const APIFY_ACTOR_ID = "apify~website-content-crawler";
+
+    // 2. Request timeout in milliseconds (45 seconds so UI never hangs forever)
+    const REQUEST_TIMEOUT_MS = 45000;
+
+    // 3. Customize input payload to match your chosen Apify Actor's expected input schema
+    function buildActorInput(targetUrl) {
+      return {
+        url: targetUrl,
+        startUrls: [{ url: targetUrl }]
+      };
+    }
 
     function setStatus(type, message) {
       const banner = document.getElementById("statusBanner");
@@ -423,20 +428,48 @@
       banner.textContent = message;
     }
 
-    function findMediaUrl(obj) {
-      if (!obj || typeof obj !== "object") return null;
-      const candidates = [
-        obj.videoUrl,
-        obj.downloadUrl,
-        obj.url,
-        obj.mediaUrl,
-        obj.fileUrl
-      ];
-      for (const val of candidates) {
-        if (typeof val === "string" && /^https?:\/\//i.test(val)) {
-          return val;
+    // Recursively searches the Apify output item for a media/video/download URL
+    function findMediaUrl(data, depth = 0) {
+      if (!data || depth > 5) return null;
+
+      if (typeof data === "string") {
+        if (/^https?:\/\/.+/i.test(data) && /\.(mp4|webm|mov|m3u8|mp3|m4a)(\?|$)/i.test(data)) {
+          return data;
+        }
+        return null;
+      }
+
+      if (Array.isArray(data)) {
+        for (const item of data) {
+          const found = findMediaUrl(item, depth + 1);
+          if (found) return found;
+        }
+        return null;
+      }
+
+      if (typeof data === "object") {
+        const priorityKeys = [
+          "videoUrl",
+          "downloadUrl",
+          "mediaUrl",
+          "fileUrl",
+          "streamUrl",
+          "url"
+        ];
+
+        for (const key of priorityKeys) {
+          const val = data[key];
+          if (typeof val === "string" && /^https?:\/\//i.test(val)) {
+            return val;
+          }
+        }
+
+        for (const key of Object.keys(data)) {
+          const found = findMediaUrl(data[key], depth + 1);
+          if (found) return found;
         }
       }
+
       return null;
     }
 
@@ -466,8 +499,10 @@
       btnEl.disabled = true;
       setStatus("status-info", "Running Apify Actor and waiting for results...");
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
       try {
-        // Runs the Actor synchronously and returns dataset items directly
         const endpoint = `https://api.apify.com/v2/acts/${encodeURIComponent(APIFY_ACTOR_ID)}/run-sync-get-dataset-items?token=${encodeURIComponent(APIFY_TOKEN)}`;
 
         const response = await fetch(endpoint, {
@@ -475,15 +510,13 @@
           headers: {
             "Content-Type": "application/json"
           },
-          body: JSON.stringify({
-            url: targetUrl,
-            startUrls: [{ url: targetUrl }]
-          })
+          body: JSON.stringify(buildActorInput(targetUrl)),
+          signal: controller.signal
         });
 
         if (!response.ok) {
           const errText = await response.text();
-          throw new Error(`Apify API error (${response.status}): ${errText.slice(0, 140)}`);
+          throw new Error(`Apify API error (${response.status}): ${errText.slice(0, 160)}`);
         }
 
         const items = await response.json();
@@ -492,19 +525,27 @@
 
         if (resolvedUrl) {
           setStatus("status-success", "Result retrieved successfully.");
-          resultTitle.textContent = firstItem.title || "Processed Media Link";
-          resultMeta.textContent = `Source URL: ${resolvedUrl}`;
+          resultTitle.textContent = (firstItem && firstItem.title) || "Processed Media Link";
+          resultMeta.textContent = `Direct Link: ${resolvedUrl}`;
           resultLink.href = resolvedUrl;
           resultCard.style.display = "block";
         } else {
           setStatus(
             "status-error",
-            "Apify completed, but no direct video/download URL was found in the returned dataset. Check your selected Actor ID and input fields."
+            "Apify run finished, but no media/video URL was found. Verify your APIFY_ACTOR_ID and buildActorInput() fields."
           );
         }
       } catch (err) {
-        setStatus("status-error", err.message || "Failed to connect to Apify.");
+        if (err.name === "AbortError") {
+          setStatus(
+            "status-error",
+            "Request timed out after 45s. The Apify Actor may still be running—check Apify Console Runs."
+          );
+        } else {
+          setStatus("status-error", err.message || "Failed to connect to Apify.");
+        }
       } finally {
+        clearTimeout(timeoutId);
         btnEl.disabled = false;
       }
     }
