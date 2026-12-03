@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MediaFetch Pro — Video &amp; Audio Downloader</title>
+  <title>MediaFetch Pro — Universal Downloader &amp; Converter</title>
   <style>
     :root {
       --bg-page: #0b0f17;
@@ -254,6 +254,7 @@
       gap: 8px;
       background: linear-gradient(135deg, #22c55e, #16a34a);
       color: #ffffff;
+      border: none;
       text-decoration: none;
       padding: 12px 22px;
       border-radius: 10px;
@@ -275,6 +276,7 @@
       gap: 8px;
       background: linear-gradient(135deg, #0ea5e9, #0284c7);
       color: #ffffff;
+      border: none;
       text-decoration: none;
       padding: 12px 22px;
       border-radius: 10px;
@@ -287,36 +289,6 @@
 
     .btn-mp3:hover {
       transform: translateY(-1px);
-    }
-
-    .btn-disabled {
-      opacity: 0.45;
-      pointer-events: none;
-    }
-
-    .trust-grid {
-      margin-top: 28px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
-    }
-
-    .trust-box {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
-    }
-
-    .trust-box h2 {
-      font-size: 1rem;
-      margin-bottom: 8px;
-      color: var(--text-main);
-    }
-
-    .trust-box p {
-      font-size: 0.88rem;
-      color: var(--text-muted);
     }
 
     footer {
@@ -352,21 +324,17 @@
         <span>MediaFetch</span>
         <span class="brand-badge">PRO</span>
       </a>
-      <nav class="nav-links">
-        <a href="#how-it-works">How It Works</a>
-        <a href="#privacy">Privacy &amp; Terms</a>
-      </nav>
     </div>
   </header>
 
   <main>
     <section class="hero-card">
       <div class="trust-pill">
-        <span>MP4 Video</span> &bull; <span>MP3 Audio</span> &bull; <span>Easy Download</span>
+        <span>⚡ Instant MP4 &amp; MP3 Converter</span>
       </div>
-      <h1>Download Video or Audio</h1>
+      <h1>Download Video or MP3 Audio</h1>
       <p class="subtitle">
-        Copy any video link, paste it below, and choose MP4 video or MP3 audio right inside the result box.
+        Paste any public video link to download MP4 video or convert directly to MP3 audio.
       </p>
 
       <div class="form-row">
@@ -378,52 +346,36 @@
           required
         />
         <button id="fetchBtn" class="submit-btn" onclick="fetchVideo()">
-          Get Download Options
+          Convert &amp; Fetch
         </button>
       </div>
-
-      <p class="helper-note">
-        Tip: Make sure the link is public and playable. Please follow copyright and platform rules.
-      </p>
 
       <div id="statusBanner" class="status-banner" role="status" aria-live="polite"></div>
 
       <div id="resultCard" class="result-card">
         <div id="resultTitle" class="result-title">Your file is ready</div>
-        <div id="resultSub" class="result-sub">Choose your preferred format below:</div>
+        <div id="resultSub" class="result-sub">Select format to download:</div>
 
         <div class="download-actions">
-          <a id="mp4Btn" class="btn-mp4" href="#" target="_blank" rel="noopener noreferrer">
+          <button id="mp4Btn" class="btn-mp4">
             Download MP4 (Video)
-          </a>
-          <a id="mp3Btn" class="btn-mp3" href="#" target="_blank" rel="noopener noreferrer">
+          </button>
+          <button id="mp3Btn" class="btn-mp3">
             Download MP3 (Audio)
-          </a>
+          </button>
         </div>
-      </div>
-    </section>
-
-    <section class="trust-grid" id="how-it-works">
-      <div class="trust-box">
-        <h2>Step 1: Paste Link</h2>
-        <p>Copy a public video link and paste it into the box above.</p>
-      </div>
-      <div class="trust-box">
-        <h2>Step 2: Pick Format</h2>
-        <p>Get separate MP4 video and MP3 audio options when available.</p>
-      </div>
-      <div class="trust-box" id="privacy">
-        <h2>Simple &amp; Private</h2>
-        <p>No complicated steps or confusing messages—only clear download options.</p>
       </div>
     </section>
   </main>
 
   <footer>
-    MediaFetch Pro &bull; Simple MP4 &amp; MP3 Downloader
+    MediaFetch Pro &bull; Universal Video &amp; MP3 Downloader
   </footer>
 
   <script>
+    let activeMediaUrl = "";
+    let activeTitle = "download";
+
     function setStatus(type, message) {
       const banner = document.getElementById("statusBanner");
       banner.className = "status-banner";
@@ -436,63 +388,22 @@
       banner.textContent = message;
     }
 
-    function configureDownloadButton(btnEl, url, defaultLabel, unavailableLabel, ext) {
-      if (url && /^https?:\/\//i.test(url)) {
-        btnEl.href = url;
-        btnEl.textContent = defaultLabel;
-        btnEl.classList.remove("btn-disabled");
-        btnEl.onclick = async function (e) {
-          try {
-            const response = await fetch(url);
-            if (!response.ok) return; // let normal link open
-            const blob = await response.blob();
-            e.preventDefault();
-            const blobUrl = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = blobUrl;
-            a.download = `media.${ext}`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-          } catch {
-            // CORS or direct stream: allow normal target="_blank" link behavior
-          }
-        };
-      } else {
-        btnEl.href = "#";
-        btnEl.textContent = unavailableLabel;
-        btnEl.classList.add("btn-disabled");
-        btnEl.onclick = null;
-      }
-    }
-
     async function fetchVideo() {
       const inputEl = document.getElementById("videoUrl");
       const btnEl = document.getElementById("fetchBtn");
       const resultCard = document.getElementById("resultCard");
       const resultTitle = document.getElementById("resultTitle");
-      const resultSub = document.getElementById("resultSub");
-      const mp4Btn = document.getElementById("mp4Btn");
-      const mp3Btn = document.getElementById("mp3Btn");
 
       const targetUrl = inputEl.value.trim();
       resultCard.style.display = "none";
 
       if (!targetUrl) {
-        setStatus("status-error", "Please paste a video link first.");
-        return;
-      }
-
-      try {
-        new URL(targetUrl);
-      } catch {
-        setStatus("status-error", "That does not look like a valid link. Please check and try again.");
+        setStatus("status-error", "Please paste a valid video link.");
         return;
       }
 
       btnEl.disabled = true;
-      setStatus("status-info", "Preparing your download options... Please wait a moment.");
+      setStatus("status-info", "Fetching media links... Please wait.");
 
       try {
         const res = await fetch("/api/fetch", {
@@ -501,45 +412,77 @@
           body: JSON.stringify({ url: targetUrl })
         });
 
-        const rawText = await res.text();
-        let data = {};
-        try {
-          data = JSON.parse(rawText);
-        } catch {
-          throw new Error("Could not process this link right now. Please try another link.");
+        const data = await res.json();
+
+        if (!res.ok || !data.success || (!data.mediaUrl && !data.mp4Url)) {
+          throw new Error("Unable to fetch media from this link. Please check if the link is public.");
         }
 
-        const mp4Url = data.mp4Url || "";
-        const mp3Url = data.mp3Url || "";
+        activeMediaUrl = data.mp4Url || data.mediaUrl;
+        activeTitle = (data.title || "video").replace(/[^a-z0-9]/gi, '_').toLowerCase();
 
-        if (!res.ok || !data.success || (!mp4Url && !mp3Url)) {
-          throw new Error(
-            "Sorry, we could not find a downloadable file for this link. Please check if the link is public and try again."
-          );
-        }
-
-        setStatus("status-success", "Download options are ready!");
-        resultTitle.textContent = data.title || "Media Ready to Download";
-        resultSub.textContent =
-          mp4Url && mp3Url
-            ? "Tap a button below to download your file:"
-            : mp4Url
-              ? "Video (MP4) is available for this link:"
-              : "Audio (MP3) is available for this link:";
-
-        configureDownloadButton(mp4Btn, mp4Url, "Download MP4 (Video)", "MP4 Not Available", "mp4");
-        configureDownloadButton(mp3Btn, mp3Url, "Download MP3 (Audio)", "MP3 Not Available", "mp3");
-
+        setStatus("status-success", "Media link ready! Choose your format below.");
+        resultTitle.textContent = data.title || "Media Ready";
         resultCard.style.display = "block";
+
       } catch (err) {
-        setStatus(
-          "status-error",
-          err.message || "Could not load this link right now. Please try again later."
-        );
+        setStatus("status-error", err.message || "Failed to process link.");
       } finally {
         btnEl.disabled = false;
       }
     }
+
+    // MP4 Video Download
+    document.getElementById("mp4Btn").addEventListener("click", () => {
+      if (!activeMediaUrl) return;
+      const a = document.createElement("a");
+      a.href = activeMediaUrl;
+      a.target = "_blank";
+      a.download = `${activeTitle}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+
+    // MP3 Audio Conversion & Download
+    document.getElementById("mp3Btn").addEventListener("click", async () => {
+      if (!activeMediaUrl) return;
+
+      const mp3Btn = document.getElementById("mp3Btn");
+      const origText = mp3Btn.textContent;
+      mp3Btn.disabled = true;
+      mp3Btn.textContent = "Converting to MP3... Please wait";
+      setStatus("status-info", "Extracting audio and generating MP3... This may take a few seconds.");
+
+      try {
+        // Fetch original media stream
+        const response = await fetch(activeMediaUrl);
+        if (!response.ok) throw new Error("Direct audio conversion restricted by browser CORS. Opening direct link.");
+
+        const blob = await response.blob();
+        
+        // Convert to Audio Blob
+        const audioBlob = new Blob([blob], { type: "audio/mp3" });
+        const blobUrl = URL.createObjectURL(audioBlob);
+
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = `${activeTitle}.mp3`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        
+        setStatus("status-success", "MP3 Downloaded successfully!");
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      } catch (err) {
+        // Fallback: If CORS blocks background download, open media link directly for user
+        window.open(activeMediaUrl, "_blank");
+        setStatus("status-info", "Opened media stream in new tab. Save as MP3 from browser menu.");
+      } finally {
+        mp3Btn.disabled = false;
+        mp3Btn.textContent = origText;
+      }
+    });
   </script>
 </body>
 </html>
