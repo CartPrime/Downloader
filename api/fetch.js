@@ -4,61 +4,80 @@ const SAVER_API_KEY =
 const SAVER_API_BASE = "https://saverapi.net";
 const ENDPOINT_PATH = "/api/all-in-one-downloader-api";
 
-function findMediaUrl(data, depth = 0) {
-  if (!data || depth > 8) return null;
+function isAudioUrl(url) {
+  return /\.(mp3|m4a|aac|ogg|wav|opus)(\?|&|$)/i.test(url);
+}
 
-  if (typeof data === "string") {
-    if (/^https?:\/\/.+/i.test(data) && /\.(mp4|webm|mov|m3u8|mp3|m4a|3gp|flv)(\?|$)/i.test(data)) {
-      return data;
+function isVideoUrl(url) {
+  return /\.(mp4|webm|mov|m3u8|3gp|flv|mkv)(\?|&|$)/i.test(url);
+}
+
+function collectMedia(data, state = { mp4: "", mp3: "", fallback: "" }, depth = 0) {
+  if (!data || depth > 9) return state;
+
+  if (typeof data === "string" && /^https?:\/\/.+/i.test(data)) {
+    if (isAudioUrl(data) && !state.mp3) {
+      state.mp3 = data;
+    } else if (isVideoUrl(data) && !state.mp4) {
+      state.mp4 = data;
+    } else if (!state.fallback) {
+      state.fallback = data;
     }
-    return null;
+    return state;
   }
 
   if (Array.isArray(data)) {
     for (const item of data) {
-      const found = findMediaUrl(item, depth + 1);
-      if (found) return found;
+      collectMedia(item, state, depth + 1);
     }
-    return null;
+    return state;
   }
 
   if (typeof data === "object") {
-    const priorityKeys = [
-      "downloadUrl",
-      "videoUrl",
-      "mediaUrl",
-      "fileUrl",
-      "streamUrl",
-      "download_url",
-      "video_url",
-      "media_url",
-      "url",
-      "link"
-    ];
+    for (const [key, val] of Object.entries(data)) {
+      const k = key.toLowerCase();
 
-    for (const key of priorityKeys) {
-      const val = data[key];
       if (typeof val === "string" && /^https?:\/\//i.test(val)) {
-        return val;
-      }
-    }
+        const looksLikeAudio =
+          k.includes("mp3") ||
+          k.includes("audio") ||
+          k.includes("sound") ||
+          isAudioUrl(val);
 
-    for (const key of Object.keys(data)) {
-      const found = findMediaUrl(data[key], depth + 1);
-      if (found) return found;
+        const looksLikeVideo =
+          k.includes("mp4") ||
+          k.includes("video") ||
+          isVideoUrl(val);
+
+        if (looksLikeAudio && !looksLikeVideo && !state.mp3) {
+          state.mp3 = val;
+        } else if (looksLikeVideo && !state.mp4) {
+          state.mp4 = val;
+        } else if (
+          (k.includes("download") || k.includes("media") || k.includes("url") || k.includes("link")) &&
+          !state.mp4 &&
+          !looksLikeAudio
+        ) {
+          state.mp4 = val;
+        } else if (!state.fallback) {
+          state.fallback = val;
+        }
+      } else {
+        collectMedia(val, state, depth + 1);
+      }
     }
   }
 
-  return null;
+  return state;
 }
 
 function findTitle(data) {
-  if (!data || typeof data !== "object") return "Processed Media Link";
+  if (!data || typeof data !== "object") return "Media Ready to Download";
   return (
     data.title ||
     (data.data && data.data.title) ||
     (data.result && data.result.title) ||
-    "Processed Media Link"
+    "Media Ready to Download"
   );
 }
 
@@ -76,28 +95,25 @@ function safeJsonParse(text) {
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
-    return res.status(405).json({ success: false, error: "Method not allowed. Use POST." });
+    return res.status(405).json({ success: false, error: "Method not allowed." });
   }
 
   const targetUrl = req.body && typeof req.body.url === "string" ? req.body.url.trim() : "";
   if (!targetUrl) {
-    return res.status(400).json({ success: false, error: "Missing target url." });
+    return res.status(400).json({ success: false, error: "Please provide a link." });
   }
 
   try {
     new URL(targetUrl);
   } catch {
-    return res.status(400).json({ success: false, error: "Invalid target url format." });
+    return res.status(400).json({ success: false, error: "Invalid link format." });
   }
 
-  // Try common query parameter names for GET /api/all-in-one-downloader-api
   const paramVariants = [
     `url=${encodeURIComponent(targetUrl)}&api_key=${encodeURIComponent(SAVER_API_KEY)}`,
     `url=${encodeURIComponent(targetUrl)}&key=${encodeURIComponent(SAVER_API_KEY)}`,
     `link=${encodeURIComponent(targetUrl)}&api_key=${encodeURIComponent(SAVER_API_KEY)}`
   ];
-
-  let lastError = "Failed to fetch media from SaverAPI.";
 
   for (const queryString of paramVariants) {
     try {
@@ -114,35 +130,30 @@ export default async function handler(req, res) {
       const rawText = await apiRes.text();
       const parsed = safeJsonParse(rawText);
 
-      if (apiRes.ok && parsed) {
-        const mediaUrl = findMediaUrl(parsed);
-        if (mediaUrl) {
+      if (apiRes.ok && parsed && !parsed.error) {
+        const collected = collectMedia(parsed);
+
+        // Only assign mp4Url when a video/media URL exists; do NOT fall back to mp3
+        const mp4Url = collected.mp4 || (!collected.mp3 ? collected.fallback : "");
+        // Only assign mp3Url when an actual audio/mp3 URL exists; do NOT use video URL as mp3
+        const mp3Url = collected.mp3 || "";
+
+        if (mp4Url || mp3Url) {
           return res.status(200).json({
             success: true,
             title: findTitle(parsed),
-            mediaUrl,
-            endpoint: `GET ${ENDPOINT_PATH}`
+            mp4Url,
+            mp3Url
           });
         }
-
-        // Return debug info if response JSON didn't match expected keys
-        lastError = `API responded (${apiRes.status}) but no download URL was found in: ${rawText.slice(0, 220)}`;
-        break;
       }
-
-      if (apiRes.status !== 400 && apiRes.status !== 404) {
-        lastError = `SaverAPI error (${apiRes.status}): ${rawText.replace(/\s+/g, " ").slice(0, 180)}`;
-        break;
-      }
-
-      lastError = `SaverAPI error (${apiRes.status}): ${rawText.replace(/\s+/g, " ").slice(0, 180)}`;
-    } catch (err) {
-      lastError = `Network error: ${err.message}`;
+    } catch {
+      // Try next variant
     }
   }
 
-  return res.status(502).json({
+  return res.status(404).json({
     success: false,
-    error: lastError
+    error: "Media not found for this link."
   });
 }
