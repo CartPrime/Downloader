@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MediaFetch Pro — Universal Video Downloader</title>
+  <title>MediaFetch Pro — Video &amp; Audio Downloader</title>
   <style>
     :root {
       --bg-page: #0b0f17;
@@ -15,6 +15,7 @@
       --accent-glow: rgba(99, 102, 241, 0.35);
       --border: #2e3a4e;
       --success: #22c55e;
+      --mp3-accent: #0ea5e9;
       --error: #ef4444;
     }
 
@@ -182,7 +183,7 @@
 
     .helper-note {
       margin-top: 14px;
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       color: var(--text-muted);
     }
 
@@ -190,7 +191,7 @@
       margin-top: 20px;
       padding: 14px 18px;
       border-radius: 12px;
-      font-size: 0.92rem;
+      font-size: 0.94rem;
       font-weight: 600;
       display: none;
       word-break: break-word;
@@ -221,40 +222,74 @@
       margin-top: 24px;
       border: 1px solid var(--border);
       background: var(--bg-input);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 22px;
       display: none;
     }
 
     .result-title {
-      font-size: 1.1rem;
+      font-size: 1.12rem;
       font-weight: 700;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
+      color: var(--text-main);
       word-break: break-word;
     }
 
-    .result-meta {
-      font-size: 0.85rem;
+    .result-sub {
+      font-size: 0.88rem;
       color: var(--text-muted);
       margin-bottom: 18px;
-      word-break: break-all;
     }
 
-    .action-btn {
-      display: inline-block;
+    .download-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-mp4 {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
       background: linear-gradient(135deg, #22c55e, #16a34a);
-      color: #fff;
+      color: #ffffff;
       text-decoration: none;
-      padding: 12px 24px;
+      padding: 12px 22px;
       border-radius: 10px;
       font-size: 0.95rem;
       font-weight: 700;
-      box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3);
-      transition: all 0.2s;
+      box-shadow: 0 4px 15px rgba(34, 197, 94, 0.28);
+      transition: transform 0.2s, opacity 0.2s;
     }
 
-    .action-btn:hover {
+    .btn-mp4:hover {
       transform: translateY(-1px);
+    }
+
+    .btn-mp3 {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #ffffff;
+      text-decoration: none;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      box-shadow: 0 4px 15px rgba(14, 165, 233, 0.28);
+      transition: transform 0.2s, opacity 0.2s;
+    }
+
+    .btn-mp3:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-disabled {
+      opacity: 0.45;
+      pointer-events: none;
     }
 
     .trust-grid {
@@ -298,6 +333,12 @@
       .nav-links {
         display: none;
       }
+      .download-actions {
+        flex-direction: column;
+      }
+      .btn-mp4, .btn-mp3 {
+        width: 100%;
+      }
     }
   </style>
 </head>
@@ -319,11 +360,11 @@
   <main>
     <section class="hero-card">
       <div class="trust-pill">
-        <span>⚡ Server Proxy Active</span> &bull; <span>Key Protected</span>
+        <span>MP4 Video</span> &bull; <span>MP3 Audio</span> &bull; <span>Easy Download</span>
       </div>
-      <h1>Universal Video Downloader</h1>
+      <h1>Download Video or Audio</h1>
       <p class="subtitle">
-        Paste any public video URL below to fetch available media links through your backend proxy.
+        Copy any video link, paste it below, and choose MP4 video or MP3 audio right inside the result box.
       </p>
 
       <div class="form-row">
@@ -331,47 +372,53 @@
           type="url"
           id="videoUrl"
           class="url-input"
-          placeholder="Paste video URL here..."
+          placeholder="Paste video link here..."
           required
         />
         <button id="fetchBtn" class="submit-btn" onclick="fetchVideo()">
-          Fetch Video
+          Get Download Options
         </button>
       </div>
 
       <p class="helper-note">
-        Supports public links only. Respect copyright rules and platform terms.
+        Tip: Make sure the link is public and playable. Please follow copyright and platform rules.
       </p>
 
       <div id="statusBanner" class="status-banner" role="status" aria-live="polite"></div>
 
       <div id="resultCard" class="result-card">
-        <div id="resultTitle" class="result-title">Media Ready</div>
-        <div id="resultMeta" class="result-meta"></div>
-        <a id="resultLink" class="action-btn" href="#" target="_blank" rel="noopener noreferrer">
-          Download / Open Media
-        </a>
+        <div id="resultTitle" class="result-title">Your file is ready</div>
+        <div id="resultSub" class="result-sub">Choose your preferred format below:</div>
+
+        <div class="download-actions">
+          <a id="mp4Btn" class="btn-mp4" href="#" target="_blank" rel="noopener noreferrer" download>
+            Download MP4 (Video)
+          </a>
+          <a id="mp3Btn" class="btn-mp3" href="#" target="_blank" rel="noopener noreferrer" download>
+            Download MP3 (Audio)
+          </a>
+        </div>
       </div>
     </section>
 
     <section class="trust-grid" id="how-it-works">
       <div class="trust-box">
-        <h2>Backend Proxy</h2>
-        <p>Routes requests via <code>/api/fetch</code> to avoid browser CORS blocks and protect your API key.</p>
+        <h2>Step 1: Paste Link</h2>
+        <p>Copy a public video link and paste it into the box above.</p>
       </div>
       <div class="trust-box">
-        <h2>Clear Diagnostics</h2>
-        <p>Displays exact server responses if an endpoint path or format differs in SaverAPI docs.</p>
+        <h2>Step 2: Pick Format</h2>
+        <p>Get ready-to-use MP4 video or MP3 audio buttons in one place.</p>
       </div>
       <div class="trust-box" id="privacy">
-        <h2>Privacy Note</h2>
-        <p>URLs are forwarded only for media lookup and are not stored in a database.</p>
+        <h2>Simple &amp; Private</h2>
+        <p>No complicated steps or confusing messages—only clear download options.</p>
       </div>
     </section>
   </main>
 
   <footer>
-    MediaFetch Pro &bull; Clean, Fast &amp; Reliable Downloader
+    MediaFetch Pro &bull; Simple MP4 &amp; MP3 Downloader
   </footer>
 
   <script>
@@ -387,31 +434,44 @@
       banner.textContent = message;
     }
 
+    function configureDownloadButton(btnEl, url, defaultLabel, unavailableLabel) {
+      if (url && /^https?:\/\//i.test(url)) {
+        btnEl.href = url;
+        btnEl.textContent = defaultLabel;
+        btnEl.classList.remove("btn-disabled");
+      } else {
+        btnEl.href = "#";
+        btnEl.textContent = unavailableLabel;
+        btnEl.classList.add("btn-disabled");
+      }
+    }
+
     async function fetchVideo() {
       const inputEl = document.getElementById("videoUrl");
       const btnEl = document.getElementById("fetchBtn");
       const resultCard = document.getElementById("resultCard");
       const resultTitle = document.getElementById("resultTitle");
-      const resultMeta = document.getElementById("resultMeta");
-      const resultLink = document.getElementById("resultLink");
+      const resultSub = document.getElementById("resultSub");
+      const mp4Btn = document.getElementById("mp4Btn");
+      const mp3Btn = document.getElementById("mp3Btn");
 
       const targetUrl = inputEl.value.trim();
       resultCard.style.display = "none";
 
       if (!targetUrl) {
-        setStatus("status-error", "Please enter a valid URL before fetching.");
+        setStatus("status-error", "Please paste a video link first.");
         return;
       }
 
       try {
         new URL(targetUrl);
       } catch {
-        setStatus("status-error", "Invalid URL format. Please include https://");
+        setStatus("status-error", "That does not look like a valid link. Please check and try again.");
         return;
       }
 
       btnEl.disabled = true;
-      setStatus("status-info", "Processing request via /api/fetch...");
+      setStatus("status-info", "Preparing your download options... Please wait a moment.");
 
       try {
         const res = await fetch("/api/fetch", {
@@ -420,19 +480,36 @@
           body: JSON.stringify({ url: targetUrl })
         });
 
-        const data = await res.json();
-
-        if (!res.ok || !data.success || !data.mediaUrl) {
-          throw new Error(data.error || "Failed to fetch media link.");
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error("Could not process this link right now. Please try another link.");
         }
 
-        setStatus("status-success", "Media link ready!");
-        resultTitle.textContent = data.title || "Processed Media Link";
-        resultMeta.textContent = `Media URL (${data.endpoint || "SaverAPI"}): ${data.mediaUrl}`;
-        resultLink.href = data.mediaUrl;
+        const mp4Url = data.mp4Url || data.mediaUrl || "";
+        const mp3Url = data.mp3Url || data.audioUrl || data.mediaUrl || "";
+
+        if (!res.ok || !data.success || (!mp4Url && !mp3Url)) {
+          throw new Error(
+            "Sorry, we could not find a downloadable file for this link. Please check if the link is public and try again."
+          );
+        }
+
+        setStatus("status-success", "Download options are ready!");
+        resultTitle.textContent = data.title || "Media Ready to Download";
+        resultSub.textContent = "Tap a button below to download your file:";
+
+        configureDownloadButton(mp4Btn, mp4Url, "Download MP4 (Video)", "MP4 Not Available");
+        configureDownloadButton(mp3Btn, mp3Url, "Download MP3 (Audio)", "MP3 Not Available");
+
         resultCard.style.display = "block";
       } catch (err) {
-        setStatus("status-error", err.message || "Request failed.");
+        setStatus(
+          "status-error",
+          err.message || "Could not load this link right now. Please try again later."
+        );
       } finally {
         btnEl.disabled = false;
       }
