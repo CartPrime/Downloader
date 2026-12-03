@@ -71,23 +71,6 @@
       letter-spacing: 0.05em;
     }
 
-    .nav-links {
-      display: flex;
-      gap: 24px;
-      font-size: 0.9rem;
-    }
-
-    .nav-links a {
-      color: var(--text-muted);
-      text-decoration: none;
-      font-weight: 500;
-      transition: color 0.2s;
-    }
-
-    .nav-links a:hover {
-      color: var(--text-main);
-    }
-
     main {
       flex: 1;
       max-width: 800px;
@@ -179,12 +162,6 @@
       opacity: 0.6;
       cursor: not-allowed;
       transform: none;
-    }
-
-    .helper-note {
-      margin-top: 14px;
-      font-size: 0.84rem;
-      color: var(--text-muted);
     }
 
     .status-banner {
@@ -291,6 +268,29 @@
       transform: translateY(-1px);
     }
 
+    .ad-box {
+      margin-top: 20px;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+      background: rgba(11, 15, 23, 0.6);
+      text-align: center;
+    }
+
+    .ad-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .ad-placeholder-text {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
     footer {
       border-top: 1px solid var(--border);
       background: var(--bg-card);
@@ -303,9 +303,6 @@
     @media (max-width: 600px) {
       .hero-card {
         padding: 24px;
-      }
-      .nav-links {
-        display: none;
       }
       .download-actions {
         flex-direction: column;
@@ -363,6 +360,12 @@
           <button id="mp3Btn" class="btn-mp3">
             Download MP3 (Audio)
           </button>
+        </div>
+
+        <!-- Ad / Sponsor Slot inside Result Card -->
+        <div id="resultAdSlot" class="ad-box">
+          <span class="ad-label">Sponsored</span>
+          <p class="ad-placeholder-text">Place your banner ad code or promo link here.</p>
         </div>
       </div>
     </section>
@@ -432,7 +435,6 @@
       }
     }
 
-    // MP4 Video Download
     document.getElementById("mp4Btn").addEventListener("click", () => {
       if (!activeMediaUrl) return;
       const a = document.createElement("a");
@@ -444,7 +446,6 @@
       a.remove();
     });
 
-    // MP3 Audio Conversion & Download
     document.getElementById("mp3Btn").addEventListener("click", async () => {
       if (!activeMediaUrl) return;
 
@@ -455,13 +456,10 @@
       setStatus("status-info", "Extracting audio and generating MP3... This may take a few seconds.");
 
       try {
-        // Fetch original media stream
         const response = await fetch(activeMediaUrl);
-        if (!response.ok) throw new Error("Direct audio conversion restricted by browser CORS. Opening direct link.");
+        if (!response.ok) throw new Error("Direct audio conversion restricted by browser CORS.");
 
         const blob = await response.blob();
-        
-        // Convert to Audio Blob
         const audioBlob = new Blob([blob], { type: "audio/mp3" });
         const blobUrl = URL.createObjectURL(audioBlob);
 
@@ -471,11 +469,10 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
-        
+
         setStatus("status-success", "MP3 Downloaded successfully!");
         setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-      } catch (err) {
-        // Fallback: If CORS blocks background download, open media link directly for user
+      } catch {
         window.open(activeMediaUrl, "_blank");
         setStatus("status-info", "Opened media stream in new tab. Save as MP3 from browser menu.");
       } finally {
