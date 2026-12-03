@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MediaFetch Pro — Premium Video Downloader</title>
+  <title>MediaFetch Pro — Universal Video Downloader</title>
   <style>
     :root {
       --bg-page: #0b0f17;
@@ -102,17 +102,15 @@
       border-radius: 20px;
       padding: 36px;
       box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
-      position: relative;
-      overflow: hidden;
     }
 
     .trust-pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(99, 102, 241, 0.1);
-      color: #818cf8;
-      border: 1px solid rgba(99, 102, 241, 0.25);
+      background: rgba(99, 102, 241, 0.12);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.28);
       padding: 6px 14px;
       border-radius: 999px;
       font-size: 0.82rem;
@@ -196,6 +194,7 @@
       font-size: 0.92rem;
       font-weight: 600;
       display: none;
+      word-break: break-word;
     }
 
     .status-info {
@@ -325,7 +324,7 @@
       </div>
       <h1>Universal Video Downloader</h1>
       <p class="subtitle">
-        Paste any video link below to fetch high-quality media links instantly.
+        Paste any public video URL below to fetch available media links quickly.
       </p>
 
       <div class="form-row">
@@ -333,16 +332,16 @@
           type="url"
           id="videoUrl"
           class="url-input"
-          placeholder="Paste URL here (YouTube, Instagram, Facebook...)"
+          placeholder="Paste video URL here..."
           required
         />
-        <button id="fetchBtn" class="submit-btn" onclick="fetchViaApify()">
+        <button id="fetchBtn" class="submit-btn" onclick="fetchViaSaverApi()">
           Fetch Video
         </button>
       </div>
 
       <p class="helper-note">
-        Supports public links only. Please respect copyright laws and terms of service.
+        Supports public links only. Respect copyright rules and platform terms.
       </p>
 
       <div id="statusBanner" class="status-banner" role="status" aria-live="polite"></div>
@@ -351,23 +350,23 @@
         <div id="resultTitle" class="result-title">Media Ready</div>
         <div id="resultMeta" class="result-meta"></div>
         <a id="resultLink" class="action-btn" href="#" target="_blank" rel="noopener noreferrer">
-          Download File
+          Download / Open Media
         </a>
       </div>
     </section>
 
-    <section class="trust-grid">
+    <section class="trust-grid" id="how-it-works">
       <div class="trust-box">
-        <h2>High Quality</h2>
-        <p>Fetches the best available resolution for your submitted links directly.</p>
+        <h2>Fast Extraction</h2>
+        <p>Sends your target URL directly to SaverAPI and checks response formats cleanly.</p>
       </div>
       <div class="trust-box">
-        <h2>Direct Links</h2>
-        <p>No redirection, pop-up ads, or fake links—just clear output.</p>
+        <h2>No Fake Popups</h2>
+        <p>Clean dark interface with clear status updates and direct output links.</p>
       </div>
-      <div class="trust-box">
-        <h2>Secure Processing</h2>
-        <p>Your inputs are processed securely using automated scraper APIs.</p>
+      <div class="trust-box" id="privacy">
+        <h2>Privacy Note</h2>
+        <p>URLs are sent for processing only; move your API key to a backend before public scale.</p>
       </div>
     </section>
   </main>
@@ -377,20 +376,18 @@
   </footer>
 
   <script>
-    // Paste your valid Apify token starting with "apify_api_"
-    const APIFY_TOKEN = "sk_mx7ores3_b74458c697d2174fe653d701cc938058500f994b8788394685155d3ffcc9225f";
+    const SAVER_API_KEY = "sk_mx7ores3_b74458c697d2174fe653d701cc938058500f994b8788394685155d3ffcc9225f";
+    const SAVER_API_BASE = "https://saverapi.net";
 
-    // Replace with your exact Apify Actor ID
-    const APIFY_ACTOR_ID = "";
+    // If saverapi.net Docs specifies a specific path (e.g. "/v1/media/download"), put it first in this list:
+    const SAVER_API_PATHS = [
+      "/api/v1/download",
+      "/v1/download",
+      "/api/download",
+      "/api/fetch"
+    ];
 
-    const REQUEST_TIMEOUT_MS = 45000;
-
-    function buildActorInput(targetUrl) {
-      return {
-        url: targetUrl,
-        startUrls: [{ url: targetUrl }]
-      };
-    }
+    const REQUEST_TIMEOUT_MS = 30000;
 
     function setStatus(type, message) {
       const banner = document.getElementById("statusBanner");
@@ -405,7 +402,7 @@
     }
 
     function findMediaUrl(data, depth = 0) {
-      if (!data || depth > 5) return null;
+      if (!data || depth > 6) return null;
 
       if (typeof data === "string") {
         if (/^https?:\/\/.+/i.test(data) && /\.(mp4|webm|mov|m3u8|mp3|m4a)(\?|$)/i.test(data)) {
@@ -423,22 +420,62 @@
       }
 
       if (typeof data === "object") {
-        const priorityKeys = ["videoUrl", "downloadUrl", "mediaUrl", "fileUrl", "streamUrl", "url"];
+        const priorityKeys = [
+          "downloadUrl",
+          "videoUrl",
+          "mediaUrl",
+          "fileUrl",
+          "streamUrl",
+          "download_url",
+          "video_url",
+          "media_url",
+          "url"
+        ];
+
         for (const key of priorityKeys) {
           const val = data[key];
           if (typeof val === "string" && /^https?:\/\//i.test(val)) {
             return val;
           }
         }
+
         for (const key of Object.keys(data)) {
           const found = findMediaUrl(data[key], depth + 1);
           if (found) return found;
         }
       }
+
       return null;
     }
 
-    async function fetchViaApify() {
+    async function tryEndpoint(path, targetUrl, signal) {
+      const url = `${SAVER_API_BASE}${path}`;
+      const headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Authorization": `Bearer ${SAVER_API_KEY}`,
+        "x-api-key": SAVER_API_KEY
+      };
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ url: targetUrl }),
+        signal
+      });
+
+      const text = await res.text();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = { raw: text };
+      }
+
+      return { ok: res.ok, status: res.status, data: parsed, raw: text };
+    }
+
+    async function fetchViaSaverApi() {
       const inputEl = document.getElementById("videoUrl");
       const btnEl = document.getElementById("fetchBtn");
       const resultCard = document.getElementById("resultCard");
@@ -454,57 +491,64 @@
         return;
       }
 
-      if (!APIFY_TOKEN || APIFY_TOKEN === "YOUR_VALID_APIFY_TOKEN") {
-        setStatus("status-error", "Please add your valid Apify API token (apify_api_...) in APIFY_TOKEN.");
-        return;
-      }
-
       try {
         new URL(targetUrl);
       } catch {
-        setStatus("status-error", "The link format looks invalid. Include https:// and try again.");
+        setStatus("status-error", "Invalid URL format. Please include https://");
         return;
       }
 
       btnEl.disabled = true;
-      setStatus("status-info", "Processing video via Apify... Please wait.");
+      setStatus("status-info", "Fetching media link via SaverAPI...");
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
       try {
-        const endpoint = `https://api.apify.com/v2/acts/${encodeURIComponent(APIFY_ACTOR_ID)}/run-sync-get-dataset-items?token=${encodeURIComponent(APIFY_TOKEN)}`;
+        let lastError = "Failed to fetch from SaverAPI.";
+        let foundUrl = null;
+        let foundTitle = "Processed Media Link";
 
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(buildActorInput(targetUrl)),
-          signal: controller.signal
-        });
+        for (const path of SAVER_API_PATHS) {
+          try {
+            const attempt = await tryEndpoint(path, targetUrl, controller.signal);
 
-        if (!response.ok) {
-          const errText = await response.text();
-          throw new Error(`Apify API error (${response.status}): ${errText.slice(0, 160)}`);
+            if (attempt.ok && attempt.data) {
+              const candidate = findMediaUrl(attempt.data);
+              if (candidate) {
+                foundUrl = candidate;
+                if (attempt.data.title) {
+                  foundTitle = attempt.data.title;
+                } else if (attempt.data.data && attempt.data.data.title) {
+                  foundTitle = attempt.data.data.title;
+                }
+                break;
+              } else {
+                lastError = `Endpoint ${path} responded (${attempt.status}), but no media URL field matched. Check SaverAPI Docs response structure.`;
+              }
+            } else if (attempt.status !== 404) {
+              const snippet = (attempt.raw || "").slice(0, 140);
+              lastError = `SaverAPI error (${attempt.status}) on ${path}: ${snippet}`;
+            }
+          } catch (err) {
+            if (err.name === "AbortError") throw err;
+          }
         }
 
-        const items = await response.json();
-        const firstItem = Array.isArray(items) && items.length > 0 ? items[0] : null;
-        const resolvedUrl = findMediaUrl(firstItem);
-
-        if (resolvedUrl) {
-          setStatus("status-success", "Video fetched successfully!");
-          resultTitle.textContent = (firstItem && firstItem.title) || "Ready for Download";
-          resultMeta.textContent = `Source Link: ${resolvedUrl}`;
-          resultLink.href = resolvedUrl;
+        if (foundUrl) {
+          setStatus("status-success", "Media link ready!");
+          resultTitle.textContent = foundTitle;
+          resultMeta.textContent = `Media URL: ${foundUrl}`;
+          resultLink.href = foundUrl;
           resultCard.style.display = "block";
         } else {
-          setStatus("status-error", "Apify completed, but no direct video link was found. Check your APIFY_ACTOR_ID setup.");
+          setStatus("status-error", lastError);
         }
       } catch (err) {
         if (err.name === "AbortError") {
-          setStatus("status-error", "Request timed out. Please check Apify console runs.");
+          setStatus("status-error", "Request timed out. Please try again.");
         } else {
-          setStatus("status-error", err.message || "Failed to connect to Apify.");
+          setStatus("status-error", err.message || "Network or CORS error while contacting SaverAPI.");
         }
       } finally {
         clearTimeout(timeoutId);
