@@ -358,15 +358,15 @@
 
     <section class="trust-grid">
       <div class="trust-box">
-        <h2> High Quality</h2>
+        <h2>High Quality</h2>
         <p>Fetches the best available resolution for your submitted links directly.</p>
       </div>
       <div class="trust-box">
-        <h2> Direct Links</h2>
+        <h2>Direct Links</h2>
         <p>No redirection, pop-up ads, or fake links—just clear output.</p>
       </div>
       <div class="trust-box">
-        <h2> Secure Processing</h2>
+        <h2>Secure Processing</h2>
         <p>Your inputs are processed securely using automated scraper APIs.</p>
       </div>
     </section>
@@ -377,12 +377,12 @@
   </footer>
 
   <script>
-    // Updated Apify API Key
+    // Paste your valid Apify token starting with "apify_api_"
     const APIFY_TOKEN = "sk_mx7ores3_b74458c697d2174fe653d701cc938058500f994b8788394685155d3ffcc9225f";
-    
-    // Replace with your exact Apify Actor ID (e.g., "streamers~youtube-scraper")
-    const APIFY_ACTOR_ID = "apify~website-content-crawler";
-    
+
+    // Replace with your exact Apify Actor ID
+    const APIFY_ACTOR_ID = "";
+
     const REQUEST_TIMEOUT_MS = 45000;
 
     function buildActorInput(targetUrl) {
@@ -451,6 +451,11 @@
 
       if (!targetUrl) {
         setStatus("status-error", "Please enter a valid URL before fetching.");
+        return;
+      }
+
+      if (!APIFY_TOKEN || APIFY_TOKEN === "YOUR_VALID_APIFY_TOKEN") {
+        setStatus("status-error", "Please add your valid Apify API token (apify_api_...) in APIFY_TOKEN.");
         return;
       }
 
